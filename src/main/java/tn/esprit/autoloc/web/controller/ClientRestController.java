@@ -9,8 +9,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.autoloc.domain.Client;
 import tn.esprit.autoloc.service.iClientService;
+import tn.esprit.autoloc.web.dto.ClientDTO;
+import tn.esprit.autoloc.web.dto.mapper.DomainDtoMapper;
 
 import java.util.List;
 
@@ -28,8 +29,9 @@ public class ClientRestController {
             @ApiResponse(responseCode = "200", description = "Liste des clients récupérée avec succès")
     })
     @GetMapping({"", "/retrieve-all-clients"})
-    public ResponseEntity<List<Client>> getAllClients() {
-        List<Client> clients = clientService.retrieveAllClients();
+    public ResponseEntity<List<ClientDTO>> getAllClients() {
+        List<ClientDTO> clients = clientService.retrieveAllClients().stream()
+                .map(DomainDtoMapper::toDto).toList();
         return ResponseEntity.ok(clients);
     }
 
@@ -39,14 +41,14 @@ public class ClientRestController {
             @ApiResponse(responseCode = "404", description = "Client non trouvé")
     })
     @GetMapping({"/{id}", "/retrieve-client/{id}"})
-    public ResponseEntity<Client> getClientById(
+    public ResponseEntity<ClientDTO> getClientById(
             @Parameter(description = "Identifiant unique du client", required = true, example = "1")
             @PathVariable("id") Long id) {
-        Client c = clientService.retrieveClient(id);
+        var c = clientService.retrieveClient(id);
         if (c == null) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(c);
+        return ResponseEntity.ok(DomainDtoMapper.toDto(c));
     }
 
     @Operation(summary = "Ajouter un nouveau client", description = "Enregistre un nouveau client dans le système.")
@@ -55,9 +57,9 @@ public class ClientRestController {
             @ApiResponse(responseCode = "400", description = "Données du client invalides")
     })
     @PostMapping({"", "/add-client"})
-    public ResponseEntity<Client> addClient(@RequestBody Client client) {
-        Client saved = clientService.addClient(client);
-        return new ResponseEntity<>(saved, HttpStatus.CREATED);
+    public ResponseEntity<ClientDTO> addClient(@RequestBody ClientDTO client) {
+        var saved = clientService.addClient(DomainDtoMapper.toEntity(client));
+        return new ResponseEntity<>(DomainDtoMapper.toDto(saved), HttpStatus.CREATED);
     }
 
     @Operation(summary = "Ajouter une liste de clients", description = "Enregistre plusieurs clients en une seule opération (création en lot).")
@@ -65,8 +67,9 @@ public class ClientRestController {
             @ApiResponse(responseCode = "201", description = "Clients créés avec succès")
     })
     @PostMapping({"/batch", "/add-clients"})
-    public ResponseEntity<List<Client>> addClients(@RequestBody List<Client> clients) {
-        List<Client> savedList = clientService.addClients(clients);
+    public ResponseEntity<List<ClientDTO>> addClients(@RequestBody List<ClientDTO> clients) {
+        var entities = clients.stream().map(DomainDtoMapper::toEntity).toList();
+        var savedList = clientService.addClients(entities).stream().map(DomainDtoMapper::toDto).toList();
         return new ResponseEntity<>(savedList, HttpStatus.CREATED);
     }
 
@@ -76,9 +79,9 @@ public class ClientRestController {
             @ApiResponse(responseCode = "404", description = "Client non trouvé pour mise à jour")
     })
     @PutMapping({"", "/update-client"})
-    public ResponseEntity<Client> updateClient(@RequestBody Client client) {
-        Client updated = clientService.updateClient(client);
-        return ResponseEntity.ok(updated);
+    public ResponseEntity<ClientDTO> updateClient(@RequestBody ClientDTO client) {
+        var updated = clientService.updateClient(DomainDtoMapper.toEntity(client));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(updated));
     }
 
     @Operation(summary = "Mettre à jour un client par son ID", description = "Modifie un client spécifié par son identifiant unique dans le chemin.")
@@ -87,13 +90,13 @@ public class ClientRestController {
             @ApiResponse(responseCode = "404", description = "Client non trouvé")
     })
     @PutMapping("/{id}")
-    public ResponseEntity<Client> updateClientById(
+    public ResponseEntity<ClientDTO> updateClientById(
             @Parameter(description = "Identifiant du client à mettre à jour", required = true, example = "1")
             @PathVariable("id") Long id,
-            @RequestBody Client client) {
+            @RequestBody ClientDTO client) {
         client.setIdClient(id);
-        Client updated = clientService.updateClient(client);
-        return ResponseEntity.ok(updated);
+        var updated = clientService.updateClient(DomainDtoMapper.toEntity(client));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(updated));
     }
 
     @Operation(summary = "Supprimer un client par ID", description = "Supprime un client du système à partir de son identifiant.")
@@ -105,7 +108,7 @@ public class ClientRestController {
     public ResponseEntity<Void> deleteClient(
             @Parameter(description = "Identifiant unique du client à supprimer", required = true, example = "1")
             @PathVariable("id") Long id) {
-        Client c = clientService.retrieveClient(id);
+        var c = clientService.retrieveClient(id);
         if (c == null) {
             return ResponseEntity.notFound().build();
         }

@@ -9,8 +9,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.service.iAgenceService;
+import tn.esprit.autoloc.web.dto.AgenceDTO;
+import tn.esprit.autoloc.web.dto.mapper.DomainDtoMapper;
 
 import java.util.List;
 
@@ -28,8 +29,9 @@ public class AgenceRestController {
             @ApiResponse(responseCode = "200", description = "Liste des agences récupérée avec succès")
     })
     @GetMapping({"", "/retrieve-all-agences"})
-    public ResponseEntity<List<Agence>> getAllAgences() {
-        List<Agence> agences = agenceService.retrieveAllAgences();
+    public ResponseEntity<List<AgenceDTO>> getAllAgences() {
+        List<AgenceDTO> agences = agenceService.retrieveAllAgences().stream()
+                .map(DomainDtoMapper::toDto).toList();
         return ResponseEntity.ok(agences);
     }
 
@@ -39,14 +41,14 @@ public class AgenceRestController {
             @ApiResponse(responseCode = "404", description = "Agence non trouvée")
     })
     @GetMapping({"/{id}", "/retrieve-agence/{id}"})
-    public ResponseEntity<Agence> getAgenceById(
+    public ResponseEntity<AgenceDTO> getAgenceById(
             @Parameter(description = "Identifiant unique de l'agence", required = true, example = "1")
             @PathVariable("id") Long id) {
-        Agence a = agenceService.retrieveAgence(id);
+        var a = agenceService.retrieveAgence(id);
         if (a == null) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(a);
+        return ResponseEntity.ok(DomainDtoMapper.toDto(a));
     }
 
     @Operation(summary = "Ajouter une nouvelle agence", description = "Enregistre une nouvelle agence dans le système.")
@@ -55,9 +57,9 @@ public class AgenceRestController {
             @ApiResponse(responseCode = "400", description = "Données d'agence invalides")
     })
     @PostMapping({"", "/add-agence"})
-    public ResponseEntity<Agence> addAgence(@RequestBody Agence agence) {
-        Agence saved = agenceService.addAgence(agence);
-        return new ResponseEntity<>(saved, HttpStatus.CREATED);
+    public ResponseEntity<AgenceDTO> addAgence(@RequestBody AgenceDTO agence) {
+        var saved = agenceService.addAgence(DomainDtoMapper.toEntity(agence));
+        return new ResponseEntity<>(DomainDtoMapper.toDto(saved), HttpStatus.CREATED);
     }
 
     @Operation(summary = "Ajouter une liste d'agences", description = "Enregistre plusieurs agences en une seule opération (création en lot).")
@@ -65,8 +67,9 @@ public class AgenceRestController {
             @ApiResponse(responseCode = "201", description = "Agences créées avec succès")
     })
     @PostMapping({"/batch", "/add-agences"})
-    public ResponseEntity<List<Agence>> addAgences(@RequestBody List<Agence> agences) {
-        List<Agence> savedList = agenceService.addAgences(agences);
+    public ResponseEntity<List<AgenceDTO>> addAgences(@RequestBody List<AgenceDTO> agences) {
+        var entities = agences.stream().map(DomainDtoMapper::toEntity).toList();
+        var savedList = agenceService.addAgences(entities).stream().map(DomainDtoMapper::toDto).toList();
         return new ResponseEntity<>(savedList, HttpStatus.CREATED);
     }
 
@@ -76,9 +79,9 @@ public class AgenceRestController {
             @ApiResponse(responseCode = "404", description = "Agence non trouvée pour la mise à jour")
     })
     @PutMapping({"", "/update-agence"})
-    public ResponseEntity<Agence> updateAgence(@RequestBody Agence agence) {
-        Agence updated = agenceService.updateAgence(agence);
-        return ResponseEntity.ok(updated);
+    public ResponseEntity<AgenceDTO> updateAgence(@RequestBody AgenceDTO agence) {
+        var updated = agenceService.updateAgence(DomainDtoMapper.toEntity(agence));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(updated));
     }
 
     @Operation(summary = "Mettre à jour une agence par son ID", description = "Modifie une agence spécifiée par son identifiant unique dans le chemin.")
@@ -87,13 +90,13 @@ public class AgenceRestController {
             @ApiResponse(responseCode = "404", description = "Agence non trouvée")
     })
     @PutMapping("/{id}")
-    public ResponseEntity<Agence> updateAgenceById(
+    public ResponseEntity<AgenceDTO> updateAgenceById(
             @Parameter(description = "Identifiant de l'agence à mettre à jour", required = true, example = "1")
             @PathVariable("id") Long id,
-            @RequestBody Agence agence) {
+            @RequestBody AgenceDTO agence) {
         agence.setIdAgence(id);
-        Agence updated = agenceService.updateAgence(agence);
-        return ResponseEntity.ok(updated);
+        var updated = agenceService.updateAgence(DomainDtoMapper.toEntity(agence));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(updated));
     }
 
     @Operation(summary = "Supprimer une agence par ID", description = "Supprime définitivement une agence de location par son identifiant.")
@@ -105,7 +108,7 @@ public class AgenceRestController {
     public ResponseEntity<Void> deleteAgence(
             @Parameter(description = "Identifiant unique de l'agence à supprimer", required = true, example = "1")
             @PathVariable("id") Long id) {
-        Agence a = agenceService.retrieveAgence(id);
+        var a = agenceService.retrieveAgence(id);
         if (a == null) {
             return ResponseEntity.notFound().build();
         }

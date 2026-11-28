@@ -88,10 +88,14 @@ tn.esprit.autoloc
 │   └── Contrôleurs REST, négociation de contenu et gestion des codes HTTP
 │
 ├── web.dto                    # Couche de transfert (Data Transfer Objects)
-│   └── Objets découplés pour sécuriser et optimiser les flux de données
+│   ├── [AgenceDTO, ClientDTO, EmployeDTO, VehiculeDTO]
+│   ├── [ReservationDTO, ContratDTO, PaiementDTO, MaintenanceDTO, EquipementDTO]
+│   └── mapper/DomainDtoMapper # Conversion DTO ↔ entités, associations par identifiants
 │
 └── DataInitializer.java       # Composant d'amorçage automatique des données de démo
 ```
+
+Les contrôleurs REST d'agences, clients, employés et véhicules utilisent les DTO en entrée comme en sortie. Les relations sont échangées sous forme d'identifiants (par exemple `idAgence`, `idVehicule` ou `idEquipements`) pour éviter d'exposer les graphes d'entités JPA et leurs relations récursives.
 
 ---
 

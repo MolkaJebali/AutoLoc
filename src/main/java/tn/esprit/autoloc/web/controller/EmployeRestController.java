@@ -9,8 +9,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.autoloc.domain.Employe;
 import tn.esprit.autoloc.service.iEmployeService;
+import tn.esprit.autoloc.web.dto.EmployeDTO;
+import tn.esprit.autoloc.web.dto.mapper.DomainDtoMapper;
 
 import java.util.List;
 
@@ -28,8 +29,9 @@ public class EmployeRestController {
             @ApiResponse(responseCode = "200", description = "Liste des employés récupérée avec succès")
     })
     @GetMapping({"", "/retrieve-all-employes"})
-    public ResponseEntity<List<Employe>> getAllEmployes() {
-        return ResponseEntity.ok(employeService.retrieveAllEmployes());
+    public ResponseEntity<List<EmployeDTO>> getAllEmployes() {
+        return ResponseEntity.ok(employeService.retrieveAllEmployes().stream()
+                .map(DomainDtoMapper::toDto).toList());
     }
 
     @Operation(summary = "Récupérer un employé par son ID")
@@ -38,11 +40,12 @@ public class EmployeRestController {
             @ApiResponse(responseCode = "404", description = "Employé introuvable")
     })
     @GetMapping({"/{id}", "/retrieve-employe/{id}"})
-    public ResponseEntity<Employe> getEmployeById(
+    public ResponseEntity<EmployeDTO> getEmployeById(
             @Parameter(description = "Identifiant unique de l'employé", required = true, example = "1")
             @PathVariable("id") Long id) {
-        Employe e = employeService.retrieveEmploye(id);
-        return e == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(e);
+        var e = employeService.retrieveEmploye(id);
+        return e == null ? ResponseEntity.notFound().build()
+                : ResponseEntity.ok(DomainDtoMapper.toDto(e));
     }
 
     @Operation(summary = "Ajouter un nouvel employé")
@@ -50,8 +53,9 @@ public class EmployeRestController {
             @ApiResponse(responseCode = "201", description = "Employé créé avec succès")
     })
     @PostMapping({"", "/add-employe"})
-    public ResponseEntity<Employe> addEmploye(@RequestBody Employe employe) {
-        return new ResponseEntity<>(employeService.addEmploye(employe), HttpStatus.CREATED);
+    public ResponseEntity<EmployeDTO> addEmploye(@RequestBody EmployeDTO employe) {
+        var saved = employeService.addEmploye(DomainDtoMapper.toEntity(employe));
+        return new ResponseEntity<>(DomainDtoMapper.toDto(saved), HttpStatus.CREATED);
     }
 
     @Operation(summary = "Ajouter une liste d'employés en lot")
@@ -59,8 +63,10 @@ public class EmployeRestController {
             @ApiResponse(responseCode = "201", description = "Employés créés avec succès")
     })
     @PostMapping({"/batch", "/add-employes"})
-    public ResponseEntity<List<Employe>> addEmployes(@RequestBody List<Employe> employes) {
-        return new ResponseEntity<>(employeService.addEmployes(employes), HttpStatus.CREATED);
+    public ResponseEntity<List<EmployeDTO>> addEmployes(@RequestBody List<EmployeDTO> employes) {
+        var entities = employes.stream().map(DomainDtoMapper::toEntity).toList();
+        var saved = employeService.addEmployes(entities).stream().map(DomainDtoMapper::toDto).toList();
+        return new ResponseEntity<>(saved, HttpStatus.CREATED);
     }
 
     @Operation(summary = "Mettre à jour un employé existant")
@@ -68,8 +74,9 @@ public class EmployeRestController {
             @ApiResponse(responseCode = "200", description = "Employé mis à jour avec succès")
     })
     @PutMapping({"", "/update-employe"})
-    public ResponseEntity<Employe> updateEmploye(@RequestBody Employe employe) {
-        return ResponseEntity.ok(employeService.updateEmploye(employe));
+    public ResponseEntity<EmployeDTO> updateEmploye(@RequestBody EmployeDTO employe) {
+        var updated = employeService.updateEmploye(DomainDtoMapper.toEntity(employe));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(updated));
     }
 
     @Operation(summary = "Mettre à jour un employé par son ID")
@@ -78,12 +85,13 @@ public class EmployeRestController {
             @ApiResponse(responseCode = "404", description = "Employé introuvable")
     })
     @PutMapping("/{id}")
-    public ResponseEntity<Employe> updateEmployeById(
+    public ResponseEntity<EmployeDTO> updateEmployeById(
             @Parameter(description = "Identifiant de l'employé à mettre à jour", required = true, example = "1")
             @PathVariable("id") Long id,
-            @RequestBody Employe employe) {
+            @RequestBody EmployeDTO employe) {
         employe.setIdEmploye(id);
-        return ResponseEntity.ok(employeService.updateEmploye(employe));
+        var updated = employeService.updateEmploye(DomainDtoMapper.toEntity(employe));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(updated));
     }
 
     @Operation(summary = "Supprimer un employé par ID")
@@ -118,10 +126,11 @@ public class EmployeRestController {
             @ApiResponse(responseCode = "404", description = "Employé introuvable")
     })
     @PutMapping("/{idEmploye}/desaffecter")
-    public ResponseEntity<Employe> desaffecterEmploye(
+    public ResponseEntity<EmployeDTO> desaffecterEmploye(
             @Parameter(description = "ID de l'employé à désaffecter", required = true, example = "1")
             @PathVariable Long idEmploye) {
-        return ResponseEntity.ok(employeService.desaffecterEmploye(idEmploye));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(
+                employeService.desaffecterEmploye(idEmploye)));
     }
 
     @Operation(
@@ -135,12 +144,13 @@ public class EmployeRestController {
             @ApiResponse(responseCode = "404", description = "Employé ou agence introuvable")
     })
     @PutMapping("/{idEmploye}/affecter/{idAgence}")
-    public ResponseEntity<Employe> affecterEmploye(
+    public ResponseEntity<EmployeDTO> affecterEmploye(
             @Parameter(description = "ID de l'employé à affecter", required = true, example = "1")
             @PathVariable Long idEmploye,
             @Parameter(description = "ID de l'agence cible", required = true, example = "2")
             @PathVariable Long idAgence) {
-        return ResponseEntity.ok(employeService.affecterEmploye(idEmploye, idAgence));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(
+                employeService.affecterEmploye(idEmploye, idAgence)));
     }
 }
 

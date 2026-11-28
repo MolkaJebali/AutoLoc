@@ -9,8 +9,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.autoloc.domain.Vehicule;
 import tn.esprit.autoloc.service.iVehiculeService;
+import tn.esprit.autoloc.web.dto.VehiculeDTO;
+import tn.esprit.autoloc.web.dto.mapper.DomainDtoMapper;
 
 import java.util.List;
 
@@ -28,8 +29,9 @@ public class VehiculeRestController {
             @ApiResponse(responseCode = "200", description = "Liste des véhicules récupérée avec succès")
     })
     @GetMapping({"", "/retrieve-all-vehicules"})
-    public ResponseEntity<List<Vehicule>> getAllVehicules() {
-        List<Vehicule> vehicules = vehiculeService.retrieveAllVehicules();
+    public ResponseEntity<List<VehiculeDTO>> getAllVehicules() {
+        List<VehiculeDTO> vehicules = vehiculeService.retrieveAllVehicules().stream()
+                .map(DomainDtoMapper::toDto).toList();
         return ResponseEntity.ok(vehicules);
     }
 
@@ -39,14 +41,14 @@ public class VehiculeRestController {
             @ApiResponse(responseCode = "404", description = "Aucun véhicule trouvé avec l'identifiant fourni")
     })
     @GetMapping({"/{id}", "/retrieve-vehicule/{id}"})
-    public ResponseEntity<Vehicule> getVehiculeById(
+    public ResponseEntity<VehiculeDTO> getVehiculeById(
             @Parameter(description = "Identifiant unique du véhicule", required = true, example = "1")
             @PathVariable("id") Long id) {
-        Vehicule v = vehiculeService.retrieveVehicule(id);
+        var v = vehiculeService.retrieveVehicule(id);
         if (v == null) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(v);
+        return ResponseEntity.ok(DomainDtoMapper.toDto(v));
     }
 
     @Operation(summary = "Ajouter un nouveau véhicule", description = "Crée et enregistre un nouveau véhicule dans le catalogue.")
@@ -55,9 +57,9 @@ public class VehiculeRestController {
             @ApiResponse(responseCode = "400", description = "Données du véhicule invalides")
     })
     @PostMapping({"", "/add-vehicule"})
-    public ResponseEntity<Vehicule> addVehicule(@RequestBody Vehicule vehicule) {
-        Vehicule saved = vehiculeService.addVehicule(vehicule);
-        return new ResponseEntity<>(saved, HttpStatus.CREATED);
+    public ResponseEntity<VehiculeDTO> addVehicule(@RequestBody VehiculeDTO vehicule) {
+        var saved = vehiculeService.addVehicule(DomainDtoMapper.toEntity(vehicule));
+        return new ResponseEntity<>(DomainDtoMapper.toDto(saved), HttpStatus.CREATED);
     }
 
     @Operation(summary = "Ajouter une liste de véhicules", description = "Enregistre un ensemble de véhicules en une seule requête (création en lot).")
@@ -65,8 +67,10 @@ public class VehiculeRestController {
             @ApiResponse(responseCode = "201", description = "Véhicules créés avec succès")
     })
     @PostMapping({"/batch", "/add-vehicules"})
-    public ResponseEntity<List<Vehicule>> addVehicules(@RequestBody List<Vehicule> vehicules) {
-        List<Vehicule> savedList = vehiculeService.addVehicules(vehicules);
+    public ResponseEntity<List<VehiculeDTO>> addVehicules(@RequestBody List<VehiculeDTO> vehicules) {
+        var entities = vehicules.stream().map(DomainDtoMapper::toEntity).toList();
+        var savedList = vehiculeService.addVehicules(entities).stream()
+                .map(DomainDtoMapper::toDto).toList();
         return new ResponseEntity<>(savedList, HttpStatus.CREATED);
     }
 
@@ -76,9 +80,9 @@ public class VehiculeRestController {
             @ApiResponse(responseCode = "404", description = "Véhicule non trouvé pour la mise à jour")
     })
     @PutMapping({"", "/update-vehicule"})
-    public ResponseEntity<Vehicule> updateVehicule(@RequestBody Vehicule vehicule) {
-        Vehicule updated = vehiculeService.updateVehicule(vehicule);
-        return ResponseEntity.ok(updated);
+    public ResponseEntity<VehiculeDTO> updateVehicule(@RequestBody VehiculeDTO vehicule) {
+        var updated = vehiculeService.updateVehicule(DomainDtoMapper.toEntity(vehicule));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(updated));
     }
 
     @Operation(summary = "Mettre à jour un véhicule par son ID", description = "Modifie les caractéristiques d'un véhicule identifié par son ID dans l'URL.")
@@ -87,13 +91,13 @@ public class VehiculeRestController {
             @ApiResponse(responseCode = "404", description = "Véhicule non trouvé")
     })
     @PutMapping("/{id}")
-    public ResponseEntity<Vehicule> updateVehiculeById(
+    public ResponseEntity<VehiculeDTO> updateVehiculeById(
             @Parameter(description = "Identifiant du véhicule à mettre à jour", required = true, example = "1")
             @PathVariable("id") Long id,
-            @RequestBody Vehicule vehicule) {
+            @RequestBody VehiculeDTO vehicule) {
         vehicule.setIdVehicule(id);
-        Vehicule updated = vehiculeService.updateVehicule(vehicule);
-        return ResponseEntity.ok(updated);
+        var updated = vehiculeService.updateVehicule(DomainDtoMapper.toEntity(vehicule));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(updated));
     }
 
     @Operation(summary = "Supprimer un véhicule par ID", description = "Supprime définitivement un véhicule à partir de son identifiant unique.")
@@ -105,7 +109,7 @@ public class VehiculeRestController {
     public ResponseEntity<Void> deleteVehicule(
             @Parameter(description = "Identifiant unique du véhicule à supprimer", required = true, example = "1")
             @PathVariable("id") Long id) {
-        Vehicule v = vehiculeService.retrieveVehicule(id);
+        var v = vehiculeService.retrieveVehicule(id);
         if (v == null) {
             return ResponseEntity.notFound().build();
         }
@@ -127,12 +131,13 @@ public class VehiculeRestController {
             @ApiResponse(responseCode = "404", description = "Véhicule ou agence introuvable")
     })
     @PutMapping("/{idVehicule}/affecter/{idAgence}")
-    public ResponseEntity<Vehicule> affecterVehicule(
+    public ResponseEntity<VehiculeDTO> affecterVehicule(
             @Parameter(description = "ID du véhicule à rattacher", required = true, example = "1")
             @PathVariable Long idVehicule,
             @Parameter(description = "ID de l'agence cible", required = true, example = "2")
             @PathVariable Long idAgence) {
-        return ResponseEntity.ok(vehiculeService.affecterVehicule(idVehicule, idAgence));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(
+                vehiculeService.affecterVehicule(idVehicule, idAgence)));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -150,12 +155,13 @@ public class VehiculeRestController {
             @ApiResponse(responseCode = "404", description = "Véhicule ou équipement introuvable")
     })
     @PutMapping("/{idVehicule}/affecter-equipement/{idEquipement}")
-    public ResponseEntity<Vehicule> affecterEquipement(
+    public ResponseEntity<VehiculeDTO> affecterEquipement(
             @Parameter(description = "ID du véhicule", required = true, example = "1")
             @PathVariable Long idVehicule,
             @Parameter(description = "ID de l'équipement à installer", required = true, example = "1")
             @PathVariable Long idEquipement) {
-        return ResponseEntity.ok(vehiculeService.affecterEquipement(idVehicule, idEquipement));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(
+                vehiculeService.affecterEquipement(idVehicule, idEquipement)));
     }
 
     @Operation(
@@ -168,12 +174,13 @@ public class VehiculeRestController {
             @ApiResponse(responseCode = "404", description = "Véhicule ou équipement introuvable")
     })
     @DeleteMapping("/{idVehicule}/desaffecter-equipement/{idEquipement}")
-    public ResponseEntity<Vehicule> desaffecterEquipement(
+    public ResponseEntity<VehiculeDTO> desaffecterEquipement(
             @Parameter(description = "ID du véhicule", required = true, example = "1")
             @PathVariable Long idVehicule,
             @Parameter(description = "ID de l'équipement à retirer", required = true, example = "1")
             @PathVariable Long idEquipement) {
-        return ResponseEntity.ok(vehiculeService.desaffecterEquipement(idVehicule, idEquipement));
+        return ResponseEntity.ok(DomainDtoMapper.toDto(
+                vehiculeService.desaffecterEquipement(idVehicule, idEquipement)));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -188,10 +195,11 @@ public class VehiculeRestController {
             @ApiResponse(responseCode = "200", description = "Liste des véhicules trouvés avec succès")
     })
     @GetMapping({"/by-marque/{marque}", "/find-by-marque/{marque}"})
-    public ResponseEntity<List<Vehicule>> getVehiculesByMarque(
+    public ResponseEntity<List<VehiculeDTO>> getVehiculesByMarque(
             @Parameter(description = "Marque du véhicule à rechercher", required = true, example = "Renault")
             @PathVariable("marque") String marque) {
-        List<Vehicule> vehicules = vehiculeService.retrieveVehiculesByMarque(marque);
+        List<VehiculeDTO> vehicules = vehiculeService.retrieveVehiculesByMarque(marque).stream()
+                .map(DomainDtoMapper::toDto).toList();
         return ResponseEntity.ok(vehicules);
     }
 }
